@@ -60,6 +60,9 @@ func parsePath*(data: string): Option[string] =
   if unlikely(data.len < 3):
     return
 
+  # Find the first and second ' '.
+  # We can actually start ahead a little here. Since we know
+  # the shortest HTTP method: 'GET'/'PUT'.
   var i = 3
   while i < data.len and data[i] != ' ':
     inc i
