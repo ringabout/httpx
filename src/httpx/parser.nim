@@ -21,31 +21,33 @@ import options, httpcore, parseutils
 
 func parseHttpMethod*(data: string): Option[HttpMethod] =
   ## Parses the data to find the request HttpMethod.
+  if unlikely(data.len == 0):
+    return none(HttpMethod)
 
   # HTTP methods are case sensitive.
   # (RFC7230 3.1.1. "The request method is case-sensitive.")
   case data[0]
   of 'G':
-    if data[1] == 'E' and data[2] == 'T':
+    if data.len >= 3 and data[1] == 'E' and data[2] == 'T':
       result = some(HttpGet)
   of 'H':
-    if data[1] == 'E' and data[2] == 'A' and data[3] == 'D':
+    if data.len >= 4 and data[1] == 'E' and data[2] == 'A' and data[3] == 'D':
       result = some(HttpHead)
   of 'P':
-    if data[1] == 'O' and data[2] == 'S' and data[3] == 'T':
+    if data.len >= 4 and data[1] == 'O' and data[2] == 'S' and data[3] == 'T':
       result = some(HttpPost)
-    if data[1] == 'U' and data[2] == 'T':
+    elif data.len >= 3 and data[1] == 'U' and data[2] == 'T':
       result = some(HttpPut)
-    if data[1] == 'A' and data[2] == 'T' and
+    elif data.len >= 5 and data[1] == 'A' and data[2] == 'T' and
        data[3] == 'C' and data[4] == 'H':
       result = some(HttpPatch)
   of 'D':
-    if data[1] == 'E' and data[2] == 'L' and
+    if data.len >= 6 and data[1] == 'E' and data[2] == 'L' and
        data[3] == 'E' and data[4] == 'T' and
        data[5] == 'E':
       result = some(HttpDelete)
   of 'O':
-    if data[1] == 'P' and data[2] == 'T' and
+    if data.len >= 7 and data[1] == 'P' and data[2] == 'T' and
        data[3] == 'I' and data[4] == 'O' and
        data[5] == 'N' and data[6] == 'S':
       result = some(HttpOptions)
@@ -54,27 +56,27 @@ func parseHttpMethod*(data: string): Option[HttpMethod] =
 
 func parsePath*(data: string): Option[string] =
   ## Parses the request path from the specified data.
-  if unlikely(data.len == 0):
+  result = none(string)
+  if unlikely(data.len < 3):
     return
 
-  # Find the first ' '.
+  # Find the first and second ' '.
   # We can actually start ahead a little here. Since we know
   # the shortest HTTP method: 'GET'/'PUT'.
-  var i = 2
-  while data[i] notin {' ', '\0'}:
+  var i = 3
+  while i < data.len and data[i] != ' ':
     inc i
+  if unlikely(i >= data.len or data[i] != ' '):
+    return
 
-  if likely(data[i] == ' '):
-    # Find the second ' '.
-    inc i # Skip first ' '.
-    let start = i
-    while data[i] notin {' ', '\0'}:
-      inc i
+  inc i
+  let start = i
+  while i < data.len and data[i] != ' ':
+    inc i
+  if unlikely(i >= data.len or data[i] != ' '):
+    return
 
-    if likely(data[i] == ' '):
-      return some(data[start..<i])
-  else:
-    return none(string)
+  return some(data[start..<i])
 
 func parseHeaders*(data: string): Option[HttpHeaders] =
   if unlikely(data.len == 0):
@@ -82,11 +84,12 @@ func parseHeaders*(data: string): Option[HttpHeaders] =
 
   var pairs: seq[(string, string)] = @[]
 
-  var i = 0
   # Skip first line containing the method, path and HTTP version.
-  while data[i] != '\l':
+  var i = 0
+  while i < data.len and data[i] != '\l':
     inc i
-
+  if unlikely(i >= data.len):
+    return none(HttpHeaders)
   inc i # Skip \l
 
   var value = false
